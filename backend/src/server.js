@@ -3,6 +3,7 @@ require("dotenv").config();
 const app = require("./app");
 const mongoose = require("mongoose");
 const { seedDefaultHubs } = require("./seed/defaultHubs");
+require("./listeners/notificationListener");
 
 const port = Number(process.env.PORT) || 5000;
 const mongoUri = process.env.MONGO_URI || process.env.MONGODB_URI;

@@ -1,8 +1,8 @@
-# ITUE301 full-stack starter
+# SwiftParcel — ITUE301 Full-Stack Exam Project
 
 ## Stack
 
-- Frontend: React and Vite
+- Frontend: React, Vite, and React Router
 - Backend: Express.js on Node.js
 - Database: MongoDB with Mongoose
 - Authentication: bcrypt password hashing and JSON Web Tokens
@@ -49,13 +49,19 @@
 
 ## API routes
 
-- `POST /api/auth/register` — create an account; requires a valid email and a
-  password of at least 8 characters.
-- `POST /api/auth/login` — authenticate and receive a one-hour JWT.
-- `GET /api/auth/me` — return the authenticated user's profile. Send the token
-  as `Authorization: Bearer <token>`; successful profiles are cached for 60
-  seconds.
+- `POST /api/v1/auth/register` — register a customer account (`role` is always forced to `customer`); requires a valid email and a password of at least 8 characters.
+- `POST /api/v1/auth/login` — authenticate and receive a one-hour JWT containing `id` and `role`.
+- `GET /api/v1/auth/me` — return the authenticated user's profile (cached for 60 seconds).
+- `GET /api/v1/hubs` — list hubs.
+- `PATCH /api/v1/hubs/:id` — toggle `isOperational` for a hub (`agent` role required).
+- `POST /api/v1/parcels` — book a parcel (`customer` role required, validated by `validateParcel`).
+- `GET /api/v1/parcels/my` — list the logged-in customer's parcels (`customer` role required).
+- `PATCH /api/v1/parcels/:id/cancel` — cancel the logged-in owner's booked parcel (`403` if not the owner).
+- `PATCH /api/v1/parcels/:id/status` — advance parcel status (`booked` → `in-transit` → `out-for-delivery` → `delivered`, `agent` role required).
 - `GET /api/health` — API health check.
 
-Auth events are emitted for successful registration and login and logged
-without exposing email addresses or passwords.
+## Richardson Maturity Model
+
+**Level 2**
+
+The API exposes distinct resource-oriented URIs (`/api/v1/auth`, `/api/v1/hubs`, `/api/v1/parcels`) and pairs them with proper HTTP methods (`GET`, `POST`, `PATCH`) and semantically accurate status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`). It does not include HATEOAS hypermedia links (`_links`) in responses, which are required for Level 3.

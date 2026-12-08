@@ -2,6 +2,7 @@ require("dotenv").config();
 
 const app = require("./app");
 const mongoose = require("mongoose");
+const seedDefaultHubs = require("./seed/defaultHubs");
 
 const port = Number(process.env.PORT) || 5000;
 const mongoUri = process.env.MONGODB_URI;
@@ -16,6 +17,7 @@ if (!process.env.JWT_SECRET) {
 
 async function start() {
   await mongoose.connect(mongoUri);
+  await seedDefaultHubs();
   app.listen(port, () => {
     console.info(`API listening on port ${port}`);
   });

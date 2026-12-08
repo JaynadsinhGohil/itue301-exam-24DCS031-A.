@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { apiRequest } from "../utils/api.js";
 
 export default function LoginPage() {
   const { token, role, login } = useAuth();
@@ -11,13 +12,14 @@ export default function LoginPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   if (token) {
     return <Navigate to={role === "agent" ? "/agent" : "/my-parcels"} replace />;
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     setError("");
 
@@ -27,30 +29,48 @@ export default function LoginPage() {
       return;
     }
 
-    if (mode === "register" && !name.trim()) {
-      setError("Please enter your full name.");
-      return;
+    if (mode === "register") {
+      if (!name.trim()) {
+        setError("Please enter your full name.");
+        return;
+      }
+      if (password.length < 8) {
+        setError("Password must be at least 8 characters.");
+        return;
+      }
     }
 
-    const derivedRole = trimmedEmail.includes("agent") ? "agent" : "customer";
-    const displayName =
-      name.trim() ||
-      trimmedEmail
-        .split("@")[0]
-        .replace(/[._-]+/g, " ")
-        .replace(/\b\w/g, (ch) => ch.toUpperCase());
+    setSubmitting(true);
+    try {
+      const endpoint =
+        mode === "register" ? "/api/v1/auth/register" : "/api/v1/auth/login";
+      const payload =
+        mode === "register"
+          ? {
+              name: name.trim(),
+              phone: phone.trim(),
+              email: trimmedEmail,
+              password,
+            }
+          : { email: trimmedEmail, password };
 
-    login(
-      {
-        name: displayName,
-        email: trimmedEmail,
-        phone: phone.trim(),
-        role: derivedRole,
-      },
-      "demo-jwt-token"
-    );
+      const { response, data } = await apiRequest(endpoint, {
+        method: "POST",
+        body: payload,
+      });
 
-    navigate(derivedRole === "agent" ? "/agent" : "/my-parcels");
+      if (!response.ok) {
+        setError(data.message || "Authentication failed. Please try again.");
+        return;
+      }
+
+      login(data.user, data.token);
+      navigate(data.user?.role === "agent" ? "/agent" : "/my-parcels");
+    } catch {
+      setError("Unable to reach the server. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -147,8 +167,12 @@ export default function LoginPage() {
               </p>
             )}
 
-            <button type="submit" className="primary-btn">
-              {mode === "login" ? "Log in" : "Create account"}
+            <button type="submit" className="primary-btn" disabled={submitting}>
+              {submitting
+                ? "Please wait…"
+                : mode === "login"
+                  ? "Log in"
+                  : "Create account"}
             </button>
           </form>
 

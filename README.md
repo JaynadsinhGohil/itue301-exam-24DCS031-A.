@@ -36,16 +36,18 @@
    The API listens on `http://localhost:5000`. `GET /api/health` is available
    for a basic health check.
 
-3. In a second terminal, install and start the frontend:
+3. In a second terminal, configure and start the frontend:
 
    ```powershell
+   Copy-Item frontend\.env.example frontend\.env
    cd frontend
    npm install
    npm run dev
    ```
 
    Open the Vite URL printed in the terminal (typically
-   `http://localhost:5173`).
+   `http://localhost:5173`). Ensure `VITE_API_URL` in `frontend\.env` points
+   to the running Express API (`http://localhost:5000` by default).
 
 ## API routes
 
@@ -65,3 +67,10 @@
 **Level 2**
 
 The API exposes distinct resource-oriented URIs (`/api/v1/auth`, `/api/v1/hubs`, `/api/v1/parcels`) and pairs them with proper HTTP methods (`GET`, `POST`, `PATCH`) and semantically accurate status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`). It does not include HATEOAS hypermedia links (`_links`) in responses, which are required for Level 3.
+
+## Frontend Bundle Performance (`React.lazy` on `AgentPanel`)
+
+| Build | Main JS Bundle | Separate `AgentPanel` Chunk |
+| --- | --- | --- |
+| Before lazy loading | `200.05 kB` (`64.89 kB` gzip) | None (bundled into main chunk) |
+| After lazy loading (`React.lazy` + `Suspense`) | `200.92 kB` (`65.33 kB` gzip) | `0.56 kB` (`0.33 kB` gzip) — `AgentPanel-CRHFtS5o.js` |

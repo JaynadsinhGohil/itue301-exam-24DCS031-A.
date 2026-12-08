@@ -11,6 +11,7 @@ app.use(requestLogger);
 app.use(
   cors({
     origin: process.env.CLIENT_ORIGIN || "http://localhost:5173",
+    exposedHeaders: ["X-Cache"],
   }),
 );
 app.use(express.json());
@@ -39,23 +40,30 @@ app.use((error, _req, res, _next) => {
   }
 
   if (error.code === 11000) {
+    const duplicateField = Object.keys(error.keyPattern || error.keyValue || {})[0];
+    const message =
+      duplicateField === "email"
+        ? "An account with that email already exists"
+        : `Duplicate value for ${duplicateField || "unique field"}`;
     return res.status(409).json({
       success: false,
-      message: "A record with that unique value already exists",
+      message,
     });
   }
 
   if (error.name === "ValidationError") {
+    const errors = Object.values(error.errors || {}).map((err) => err.message);
     return res.status(400).json({
       success: false,
-      message: error.message || "Validation failed",
+      message: errors.join("; ") || "Validation failed",
+      errors,
     });
   }
 
   if (error.name === "CastError") {
     return res.status(400).json({
       success: false,
-      message: "Invalid resource identifier",
+      message: `Invalid ${error.path || "resource"} ID`,
     });
   }
 

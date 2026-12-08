@@ -22,7 +22,7 @@
    Copy-Item backend\.env.example backend\.env
    ```
 
-   Set `MONGODB_URI` to your MongoDB connection string and replace `JWT_SECRET`
+   Set `MONGO_URI` to your MongoDB connection string and replace `JWT_SECRET`
    with a long, random value. Do not commit `backend\.env`.
 
 2. In one terminal, install and start the API:
@@ -74,3 +74,9 @@ The API exposes distinct resource-oriented URIs (`/api/v1/auth`, `/api/v1/hubs`,
 | --- | --- | --- |
 | Before lazy loading | `200.05 kB` (`64.89 kB` gzip) | None (bundled into main chunk) |
 | After lazy loading (`React.lazy` + `Suspense`) | `200.92 kB` (`65.33 kB` gzip) | `0.56 kB` (`0.33 kB` gzip) — `AgentPanel-CRHFtS5o.js` |
+
+## Database Error Mapping (Task 4)
+
+- `ValidationError` → `400`: `{"success":false,"message":"Customer name is required","errors":["Customer name is required"]}`
+- Duplicate key (`11000`) → `409`: `{"success":false,"message":"An account with that email already exists"}`
+- Invalid ObjectId (`CastError`) → `400`: `{"success":false,"message":"Invalid _id ID"}`

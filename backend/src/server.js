@@ -2,13 +2,13 @@ require("dotenv").config();
 
 const app = require("./app");
 const mongoose = require("mongoose");
-const seedDefaultHubs = require("./seed/defaultHubs");
+const { seedDefaultHubs } = require("./seed/defaultHubs");
 
 const port = Number(process.env.PORT) || 5000;
-const mongoUri = process.env.MONGODB_URI;
+const mongoUri = process.env.MONGO_URI || process.env.MONGODB_URI;
 
 if (!mongoUri) {
-  throw new Error("MONGODB_URI must be set");
+  throw new Error("MONGO_URI must be set");
 }
 
 if (!process.env.JWT_SECRET) {

@@ -8,15 +8,11 @@ const validateParcel = require("../middleware/validateParcel");
 
 const router = express.Router();
 
-const NEXT_STATUS = {
-  booked: "in-transit",
-  "in-transit": "out-for-delivery",
-  "out-for-delivery": "delivered",
-};
+const FLOW = ["booked", "in-transit", "out-for-delivery", "delivered"];
 
 function generateTrackingId() {
-  const randomSuffix = Math.floor(10 + Math.random() * 90);
-  return `SP${Date.now()}${randomSuffix}`;
+  const randomDigits = Math.floor(100 + Math.random() * 900);
+  return `SP${Date.now()}${randomDigits}`;
 }
 
 function calculateCharge(weightKg, serviceType) {
@@ -39,20 +35,14 @@ router.post(
         if (!mongoose.isValidObjectId(originHubId)) {
           return res.status(400).json({
             success: false,
-            message: "Invalid originHubId",
+            message: "Origin hub does not exist or is not operational",
           });
         }
         hub = await Hub.findById(originHubId);
-        if (!hub) {
-          return res.status(404).json({
-            success: false,
-            message: "Origin hub not found",
-          });
-        }
-        if (!hub.isOperational) {
+        if (!hub || !hub.isOperational) {
           return res.status(400).json({
             success: false,
-            message: "Selected origin hub is currently not operational",
+            message: "Origin hub does not exist or is not operational",
           });
         }
       } else {
@@ -60,7 +50,7 @@ router.post(
         if (!hub) {
           return res.status(400).json({
             success: false,
-            message: "No operational origin hub is available",
+            message: "Origin hub does not exist or is not operational",
           });
         }
       }
@@ -76,7 +66,7 @@ router.post(
         status: "booked",
       });
 
-      await parcel.populate("originHubId", "name city pincode isOperational");
+      await parcel.populate("originHubId", "name city");
 
       return res.status(201).json({ success: true, parcel });
     } catch (error) {
@@ -88,7 +78,7 @@ router.post(
 router.get("/my", authGuard, authorize("customer"), async (req, res, next) => {
   try {
     const parcels = await Parcel.find({ customerId: req.user.id })
-      .populate("originHubId", "name city pincode isOperational")
+      .populate("originHubId", "name city")
       .sort({ createdAt: -1 });
 
     return res.status(200).json({ success: true, parcels });
@@ -99,10 +89,6 @@ router.get("/my", authGuard, authorize("customer"), async (req, res, next) => {
 
 router.patch("/:id/cancel", authGuard, async (req, res, next) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.status(400).json({ success: false, message: "Invalid parcel ID" });
-    }
-
     const parcel = await Parcel.findById(req.params.id);
     if (!parcel) {
       return res.status(404).json({ success: false, message: "Parcel not found" });
@@ -124,7 +110,7 @@ router.patch("/:id/cancel", authGuard, async (req, res, next) => {
 
     parcel.status = "cancelled";
     await parcel.save();
-    await parcel.populate("originHubId", "name city pincode isOperational");
+    await parcel.populate("originHubId", "name city");
 
     return res.status(200).json({ success: true, parcel });
   } catch (error) {
@@ -134,26 +120,38 @@ router.patch("/:id/cancel", authGuard, async (req, res, next) => {
 
 router.patch("/:id/status", authGuard, authorize("agent"), async (req, res, next) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.status(400).json({ success: false, message: "Invalid parcel ID" });
-    }
-
     const parcel = await Parcel.findById(req.params.id);
     if (!parcel) {
       return res.status(404).json({ success: false, message: "Parcel not found" });
     }
 
-    const nextStatus = NEXT_STATUS[parcel.status];
-    if (!nextStatus) {
+    const currentIndex = FLOW.indexOf(parcel.status);
+    if (currentIndex === -1 || currentIndex >= FLOW.length - 1) {
       return res.status(400).json({
         success: false,
         message: `Parcel cannot advance from '${parcel.status}' status`,
       });
     }
 
+    const requestedStatus = req.body?.status;
+    let nextStatus;
+
+    if (requestedStatus !== undefined) {
+      const nextIndex = FLOW.indexOf(requestedStatus);
+      if (nextIndex !== currentIndex + 1) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid status transition from '${parcel.status}' to '${requestedStatus}'`,
+        });
+      }
+      nextStatus = requestedStatus;
+    } else {
+      nextStatus = FLOW[currentIndex + 1];
+    }
+
     parcel.status = nextStatus;
     await parcel.save();
-    await parcel.populate("originHubId", "name city pincode isOperational");
+    await parcel.populate("originHubId", "name city");
 
     return res.status(200).json({ success: true, parcel });
   } catch (error) {

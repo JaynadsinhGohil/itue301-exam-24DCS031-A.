@@ -2,7 +2,7 @@ const bcrypt = require("bcrypt");
 const express = require("express");
 const jwt = require("jsonwebtoken");
 const NodeCache = require("node-cache");
-const User = require("../models/User");
+const Customer = require("../models/Customer");
 const authGuard = require("../middleware/authGuard");
 const authEvents = require("../events/authEvents");
 
@@ -10,21 +10,21 @@ const router = express.Router();
 const profileCache = new NodeCache({ stdTTL: 60, checkperiod: 120 });
 const saltRounds = 12;
 
-function issueToken(user) {
+function issueToken(customer) {
   return jwt.sign(
-    { id: user._id.toString(), role: user.role },
+    { id: customer._id.toString(), role: customer.role },
     process.env.JWT_SECRET,
     { expiresIn: "1h" },
   );
 }
 
-function publicUser(user) {
+function publicCustomer(customer) {
   return {
-    id: user._id.toString(),
-    name: user.name || "",
-    phone: user.phone || "",
-    email: user.email,
-    role: user.role,
+    id: customer._id.toString(),
+    name: customer.name,
+    email: customer.email,
+    phone: customer.phone || "",
+    role: customer.role,
   };
 }
 
@@ -44,21 +44,21 @@ router.post("/register", async (req, res, next) => {
       });
     }
 
-    const passwordHash = await bcrypt.hash(password, saltRounds);
-    const user = await User.create({
-      name: typeof name === "string" ? name.trim() : "",
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+    const customer = await Customer.create({
+      name: typeof name === "string" ? name.trim() : undefined,
       phone: typeof phone === "string" ? phone.trim() : "",
       email: email.trim().toLowerCase(),
-      passwordHash,
+      password: hashedPassword,
       role: "customer",
     });
 
-    authEvents.emit("user:registered", user._id.toString());
+    authEvents.emit("user:registered", customer._id.toString());
 
     return res.status(201).json({
       success: true,
-      token: issueToken(user),
-      user: publicUser(user),
+      token: issueToken(customer),
+      user: publicCustomer(customer),
     });
   } catch (error) {
     return next(error);
@@ -76,21 +76,21 @@ router.post("/login", async (req, res, next) => {
       });
     }
 
-    const user = await User.findOne({ email: email.trim().toLowerCase() }).select(
-      "+passwordHash",
+    const customer = await Customer.findOne({ email: email.trim().toLowerCase() }).select(
+      "+password",
     );
-    if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    if (!customer || !(await bcrypt.compare(password, customer.password))) {
       return res.status(401).json({
         success: false,
         message: "Invalid email or password",
       });
     }
 
-    authEvents.emit("user:logged-in", user._id.toString());
+    authEvents.emit("user:logged-in", customer._id.toString());
     return res.status(200).json({
       success: true,
-      token: issueToken(user),
-      user: publicUser(user),
+      token: issueToken(customer),
+      user: publicCustomer(customer),
     });
   } catch (error) {
     return next(error);
@@ -105,12 +105,12 @@ router.get("/me", authGuard, async (req, res, next) => {
       return res.status(200).json({ success: true, user: cachedProfile, cached: true });
     }
 
-    const user = await User.findById(req.user.id).select("name phone email role");
-    if (!user) {
+    const customer = await Customer.findById(req.user.id).select("name phone email role");
+    if (!customer) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
 
-    const profile = publicUser(user);
+    const profile = publicCustomer(customer);
     profileCache.set(cacheKey, profile);
     return res.status(200).json({ success: true, user: profile, cached: false });
   } catch (error) {

@@ -1,18 +1,33 @@
-# SwiftParcel — ITUE301 Full-Stack Exam Project
+# SwiftParcel Courier Booking & Tracking System (ITUE301 Set A)
 
 ## Stack
 
 - Frontend: React, Vite, and React Router
 - Backend: Express.js on Node.js
-- Database: MongoDB with Mongoose
-- Authentication: bcrypt password hashing and JSON Web Tokens
-- Profile caching: node-cache
-- Auth lifecycle notifications: Node.js `events`
+- Database: MongoDB with Mongoose (`Customer`, `Hub`, and `Parcel` collections)
+- Authentication: bcrypt password hashing and JSON Web Tokens (`jsonwebtoken`)
+- Caching & Async Events: `node-cache` (60s TTL) and Node.js `EventEmitter`
 
 ## Requirements
 
 - Node.js 18 or newer
-- MongoDB running locally or a MongoDB connection URI
+- MongoDB running locally (`mongodb://127.0.0.1:27017`) or a MongoDB Atlas connection URI
+
+## MongoDB Setup & Seeding
+
+1. Ensure MongoDB is running locally (default `mongodb://127.0.0.1:27017/itue301_exam`).
+2. Default hubs (including `Surat South` with `isOperational: false`) are seeded automatically on API startup when the `hubs` collection is empty, or you can seed manually with:
+
+   ```powershell
+   cd backend
+   npm run seed
+   ```
+
+3. To create an **agent** account, register normally via `POST /api/v1/auth/register` (which always assigns `role: "customer"`), then update that document's `role` to `"agent"` in the `customers` collection using MongoDB Compass or `mongosh`:
+
+   ```javascript
+   db.customers.updateOne({ email: "agent@swiftparcel.com" }, { $set: { role: "agent" } })
+   ```
 
 ## Run locally
 
@@ -22,19 +37,17 @@
    Copy-Item backend\.env.example backend\.env
    ```
 
-   Set `MONGO_URI` to your MongoDB connection string and replace `JWT_SECRET`
-   with a long, random value. Do not commit `backend\.env`.
+   Set `MONGO_URI`, `PORT` (`5000`), `CLIENT_ORIGIN` (`http://localhost:5173`), and replace `JWT_SECRET` with a long, random value. Never commit `backend\.env`.
 
-2. In one terminal, install and start the API:
+2. In one terminal, install and start the API (`npm start` runs `node src/server.js`; `npm run dev` runs `nodemon src/server.js`):
 
    ```powershell
    cd backend
    npm install
-   npm run dev
+   npm start
    ```
 
-   The API listens on `http://localhost:5000`. `GET /api/health` is available
-   for a basic health check.
+   The API listens on `http://localhost:5000`. `GET /api/health` is available for a basic health check.
 
 3. In a second terminal, configure and start the frontend:
 
@@ -45,9 +58,7 @@
    npm run dev
    ```
 
-   Open the Vite URL printed in the terminal (typically
-   `http://localhost:5173`). Ensure `VITE_API_URL` in `frontend\.env` points
-   to the running Express API (`http://localhost:5000` by default).
+   Open `http://localhost:5173`. Ensure `VITE_API_URL` in `frontend\.env` points to `http://localhost:5000`.
 
 ## API routes
 
